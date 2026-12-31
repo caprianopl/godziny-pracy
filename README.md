@@ -63,3 +63,8 @@ Bez zależności i bez budowania. Lokalnie: `python3 -m http.server 8080`, potem
 ## Publikacja (GitHub Pages)
 
 Settings → Pages → „Deploy from a branch” → `main`, folder `/ (root)`.
+
+## Autor
+
+Zaprojektował i stworzył **Paweł Kaprian**
+we współpracy z Claude Code.
