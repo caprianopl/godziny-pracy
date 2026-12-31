@@ -62,6 +62,12 @@
   tr.total td { background:#e8ece9; font-weight:700; }
   button.install { width:100%; background:none; border-color:var(--accent); color:var(--accent); font-weight:700; }
   footer { font-size:.75rem; color:var(--muted); text-align:center; margin-top:20px; line-height:1.6; }
+  button.help { width:100%; margin-top:12px; }
+  dialog h3 { font-size:.95rem; margin:14px 0 2px; }
+  dialog ul { margin:0; padding-left:18px; line-height:1.5; }
+  #helpDialog { width:min(92vw,480px); max-height:85vh; }
+  #helpDialog form { margin-top:16px; }
+  #helpDialog h2:focus { outline:none; }
   .caption { font-size:.75rem; color:var(--muted); text-align:center; margin-top:6px; line-height:1.35; }
   dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); padding:18px; width:min(90vw,360px); line-height:1.7; }
   dialog::backdrop { background:rgba(0,0,0,.6); }
@@ -110,6 +116,7 @@
       <button type="button" id="installBtn" class="install">📲 Zainstaluj aplikację</button>
       <div class="caption">Działa offline i uruchamia się z ekranu głównego, jak zwykła aplikacja</div>
     </div>
+    <button type="button" id="helpBtn" class="help">❓ Instrukcja</button>
     <footer>Zaprojektował i stworzył Paweł Kaprian<br>we współpracy z Claude Code</footer>
   </section>
 
@@ -161,6 +168,51 @@
   <button type="button" data-view="report">Raport</button>
 </nav>
 <div id="toast" role="status" hidden></div>
+
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <h2 id="helpTitle" tabindex="-1" autofocus>Instrukcja</h2>
+
+  <h3>1. Instalacja na telefonie</h3>
+  <ul>
+    <li><b>Android (Chrome):</b> na ekranie <b>Wpisz</b> naciśnij <b>Zainstaluj aplikację</b> albo wybierz w menu ⋮ <b>Zainstaluj aplikację</b> / <b>Dodaj do ekranu głównego</b>.</li>
+    <li><b>iPhone (Safari):</b> <b>Udostępnij</b> → <b>Do ekranu początkowego</b> → <b>Dodaj</b>.</li>
+  </ul>
+
+  <h3>2. Dodawanie wpisu</h3>
+  <ul>
+    <li>Na ekranie <b>Wpisz</b> data ustawia się na dzisiejszą. Możesz ją zmienić.</li>
+    <li>Wybierz <b>Godziny</b> i wpisz ilość (albo użyj − i +).</li>
+    <li>Jeśli zaznaczasz tylko dzień (np. umowa o dzieło), wybierz <b>Sam dzień</b>. W tabeli będzie <b>X</b>.</li>
+    <li>Wybierz obiekt z listy lub <b>Dodaj nowy obiekt</b> i naciśnij <b>Zapisz</b>.</li>
+  </ul>
+
+  <h3>3. Poprawki</h3>
+  <ul>
+    <li>Ekran <b>Wpisy</b>: wybierz miesiąc i rok, potem <b>Edytuj</b> albo <b>Usuń</b>.</li>
+  </ul>
+
+  <h3>4. Obiekty</h3>
+  <ul>
+    <li><b>Zmień</b> poprawia nazwę (także w starych wpisach).</li>
+    <li><b>Usuń</b> chowa obiekt z listy, wpisy zostają.</li>
+  </ul>
+
+  <h3>5. Raport i wydruk</h3>
+  <ul>
+    <li>Ekran <b>Raport</b>: wpisz imię i nazwisko, rozwiń miesiąc.</li>
+    <li><b>PDF</b> służy do druku (wybierz <b>Drukuj</b> albo wyślij plik), <b>Obrazek</b> np. do WhatsAppa.</li>
+    <li><b>Usuń cały raport</b> kasuje wszystkie wpisy z miesiąca.</li>
+  </ul>
+
+  <h3>6. Kopia zapasowa – ważne!</h3>
+  <ul>
+    <li>Dane są <b>tylko w Twoim telefonie</b>. Wyczyszczenie przeglądarki lub zmiana telefonu może je skasować.</li>
+    <li>Ekran <b>Raport</b> → <b>Zapisz kopię</b> i wyślij plik na Dysk Google, e-mail lub WhatsApp.</li>
+    <li>Na nowym telefonie użyj <b>Wczytaj kopię</b>.</li>
+  </ul>
+
+  <form method="dialog"><button class="primary">Zamknij</button></form>
+</dialog>
 
 <dialog id="iosDialog">
   <h2>Instalacja na iPhonie</h2>
@@ -725,6 +777,8 @@ $('installBtn').addEventListener('click', async () => {
     $('iosDialog').showModal();
   }
 });
+
+$('helpBtn').addEventListener('click', () => { $('helpDialog').showModal(); $('helpDialog').scrollTop = 0; });
 
 /* ---------- nawigacja ---------- */
 function fillPeriodSelects() {
