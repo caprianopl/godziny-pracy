@@ -444,10 +444,11 @@ function drawPages(singlePage) {
   function drawRow(cells, height, head) {
     let x = M;
     cells.forEach((lines, i) => {
-      if (head) { ctx.fillStyle = '#e8ece9'; ctx.fillRect(x, y, COLS[i], height); }
-      ctx.strokeStyle = '#555';
+      // singlePage to obrazek PNG; PDF jest do druku – bez wypełnień, czarno-biały.
+      if (head && singlePage) { ctx.fillStyle = '#e8ece9'; ctx.fillRect(x, y, COLS[i], height); }
+      ctx.strokeStyle = singlePage ? '#555' : '#000';
       ctx.strokeRect(x, y, COLS[i], height);
-      ctx.fillStyle = '#111';
+      ctx.fillStyle = singlePage ? '#111' : '#000';
       ctx.font = font(26, head ? 'bold' : '');
       ctx.textAlign = i === 1 ? 'center' : 'left';
       lines.forEach((line, n) => ctx.fillText(line, i === 1 ? x + COLS[i] / 2 : x + PADDING, y + PADDING + n * LINE + 4));
@@ -463,7 +464,7 @@ function drawPages(singlePage) {
     ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, W, pageHeight);
-    ctx.fillStyle = '#111';
+    ctx.fillStyle = singlePage ? '#111' : '#000';
     ctx.textBaseline = 'top';
     ctx.lineWidth = 1.5;
     ctx.font = font(40, 'bold');
