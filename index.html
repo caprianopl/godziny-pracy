@@ -54,6 +54,7 @@
   td:nth-child(1) { white-space:nowrap; }
   td:nth-child(2), th:nth-child(2) { text-align:center; }
   td:nth-child(3) { overflow-wrap:anywhere; }
+  tr.total td { background:#e8ece9; font-weight:700; }
 </style>
 </head>
 <body>
@@ -294,6 +295,9 @@ function monthEntries() {
   return data.entries.filter(e => e.date.startsWith(prefix)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// Zaokrąglenie usuwa błędy dodawania ułamków (np. 0,1 + 0,2).
+const totalHours = list => Math.round(list.reduce((sum, e) => sum + e.hours, 0) * 100) / 100;
+
 function renderList() {
   const rows = monthEntries().reverse().map(entry => el('div', { className: 'card item' },
     el('div', { className: 'info' }, siteName(entry.siteId), el('small', {}, fmtDate(entry.date))),
@@ -372,7 +376,8 @@ function renderReport() {
         el('p', {}, period),
         el('table', {},
           el('thead', {}, el('tr', {}, el('th', {}, 'Data'), el('th', {}, 'Ilość godzin'), el('th', {}, 'Obiekt'))),
-          el('tbody', {}, ...body)))
+          el('tbody', {}, ...body,
+            el('tr', { className: 'total' }, el('td', {}, 'Razem'), el('td', {}, fmtHours(totalHours(list))), el('td', {})))))
     : el('div', { className: 'empty' }, `Brak wpisów: ${period}.`));
   $('exportRow').hidden = !list.length;
 }
@@ -415,6 +420,7 @@ function drawPages(singlePage) {
   const nameLines = wrap(measure, data.person, W - 2 * M);
   const top = M + nameLines.length * 50 + 70;
   const headHeight = LINE + 2 * PADDING;
+  rows.push({ cells: [['Razem'], [fmtHours(totalHours(monthEntries()))], ['']], height: LINE + 2 * PADDING, strong: true });
   const pageHeight = singlePage ? Math.max(600, top + headHeight + rows.reduce((s, r) => s + r.height, 0) + M) : H;
   const pages = [];
   let ctx, y;
@@ -455,7 +461,7 @@ function drawPages(singlePage) {
   newPage();
   for (const row of rows) {
     if (y + row.height > pageHeight - M) newPage();
-    drawRow(row.cells, row.height, false);
+    drawRow(row.cells, row.height, row.strong);
   }
   return pages;
 }
