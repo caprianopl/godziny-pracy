@@ -21,6 +21,9 @@ Na ekranie **Raport** naciśnij **PDF** (strona A4). Na telefonie z okna udostę
 
 ## Instalacja na telefonie
 
+Na ekranie **Wpisz** naciśnij **📲 Zainstaluj aplikację** (przycisk widać, gdy aplikacja nie jest
+jeszcze zainstalowana, a przeglądarka na to pozwala). Można też ręcznie:
+
 - **Android (Chrome):** menu ⋮ → „Zainstaluj aplikację” / „Dodaj do ekranu głównego”.
 - **iPhone (Safari):** „Udostępnij” → „Do ekranu początkowego”.
 

@@ -55,6 +55,10 @@
   td:nth-child(2), th:nth-child(2) { text-align:center; }
   td:nth-child(3) { overflow-wrap:anywhere; }
   tr.total td { background:#e8ece9; font-weight:700; }
+  button.install { width:100%; background:none; border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .caption { font-size:.75rem; color:var(--muted); text-align:center; margin-top:6px; line-height:1.35; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); padding:18px; width:min(90vw,360px); line-height:1.7; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
 </style>
 </head>
 <body>
@@ -86,6 +90,10 @@
       <button type="submit" class="primary" id="saveBtn">Zapisz</button>
       <button type="button" id="cancelEdit" style="width:100%;margin-top:8px" hidden>Anuluj edycję</button>
     </form>
+    <div id="installBox" hidden>
+      <button type="button" id="installBtn" class="install">📲 Zainstaluj aplikację</button>
+      <div class="caption">Działa offline i uruchamia się z ekranu głównego, jak zwykła aplikacja</div>
+    </div>
   </section>
 
   <section id="view-list" hidden>
@@ -135,6 +143,14 @@
   <button type="button" data-view="report">Raport</button>
 </nav>
 <div id="toast" role="status" hidden></div>
+
+<dialog id="iosDialog">
+  <h2>Instalacja na iPhonie</h2>
+  <p>1. Stuknij <b>Udostępnij</b> ⬆️ na dolnym pasku Safari<br>
+     2. Wybierz <b>Do ekranu początkowego</b><br>
+     3. Potwierdź przyciskiem <b>Dodaj</b></p>
+  <form method="dialog"><button class="primary">Rozumiem</button></form>
+</dialog>
 
 <script>
 'use strict';
@@ -519,6 +535,37 @@ function needPerson() {
 $('pdfBtn').addEventListener('click', () => { if (!needPerson()) deliver(buildPdf(drawPages(false)), 'pdf'); });
 $('pngBtn').addEventListener('click', () => {
   if (!needPerson()) deliver(new Blob([bytesOf(drawPages(true)[0], 'image/png')], { type: 'image/png' }), 'png');
+});
+
+/* ---------- instalacja (PWA) ---------- */
+let installPrompt = null;
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function isIosSafari() {
+  const ua = navigator.userAgent;
+  const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return isIos && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+}
+if (!isInstalled() && isIosSafari()) $('installBox').hidden = false;
+addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  if (!isInstalled()) $('installBox').hidden = false;
+});
+addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('installBox').hidden = true;
+});
+$('installBtn').addEventListener('click', async () => {
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null;
+    prompt.prompt();
+    // Zdarzenia można użyć tylko raz – po odmowie przeglądarka może wysłać nowe.
+    const choice = await prompt.userChoice;
+    if (choice.outcome === 'accepted' || !installPrompt) $('installBox').hidden = true;
+  } else if (isIosSafari()) {
+    $('iosDialog').showModal();
+  }
 });
 
 /* ---------- nawigacja ---------- */
