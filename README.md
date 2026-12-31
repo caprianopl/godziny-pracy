@@ -8,6 +8,8 @@ Prosta aplikacja PWA do zapisywania godzin pracy na obiektach i drukowania miesi
 
 1. **Wpisz** – data ustawia się na dzisiejszą (można ją zmienić), podaj ilość godzin i wybierz obiekt.
    Nowy obiekt dodasz z listy rozwijanej („Dodaj nowy obiekt”). Jednego dnia może być kilka wpisów.
+   Przełącznik **Sam dzień** (np. przy umowie o dzieło) zapisuje datę i obiekt bez godzin –
+   w tabeli pojawia się **X**, a w wierszu „Razem” liczba dni.
 2. **Wpisy** – lista z wybranego miesiąca, z edycją i usuwaniem.
 3. **Obiekty** – dodawanie, zmiana nazwy i usuwanie. Zmiana nazwy poprawia też zapisane wpisy,
    a usunięcie obiektu nie kasuje historii.
