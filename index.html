@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Godziny</title>
+<meta name="theme-color" content="#14532d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Godziny">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+  :root { --bg:#f3f4f2; --card:#fff; --text:#17201a; --muted:#5f6b62; --line:#d5dbd6; --accent:#166534; --accent-text:#fff; --danger:#b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1411; --card:#18201b; --text:#e7ede8; --muted:#97a59b; --line:#2d3a31; --accent:#22a355; --accent-text:#04130a; --danger:#f87171; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:calc(80px + env(safe-area-inset-bottom)); }
+  main { max-width:560px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 16px 16px; }
+  h1 { font-size:1.35rem; margin:0 0 14px; }
+  h2 { font-size:1rem; margin:0 0 8px; }
+  [hidden] { display:none !important; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:0 0 5px; }
+  .field { margin-bottom:14px; }
+  input, select, button { font:inherit; font-size:16px; border-radius:10px; min-height:48px; }
+  input, select { width:100%; border:1px solid var(--line); background:var(--card); color:var(--text); padding:10px 12px; }
+  input[type=date] { -webkit-appearance:none; appearance:none; display:block; }
+  button { border:1px solid var(--line); background:var(--card); color:var(--text); padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-text); font-weight:600; width:100%; }
+  button.danger { color:var(--danger); }
+  button.small { min-height:40px; font-size:.9rem; padding:6px 12px; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .hours button { flex:0 0 56px; font-size:1.4rem; }
+  .hours input { text-align:center; font-size:1.3rem; font-weight:600; min-width:0; }
+  .item { display:flex; align-items:center; gap:10px; }
+  .item .info { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .item .info small { display:block; color:var(--muted); }
+  .item .h { font-weight:700; white-space:nowrap; }
+  .item .actions { display:flex; flex-direction:column; gap:6px; }
+  .empty { color:var(--muted); text-align:center; padding:24px 8px; }
+  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; border:0; border-radius:0; min-height:60px; color:var(--muted); font-size:.9rem; }
+  nav button[aria-current=page] { color:var(--accent); font-weight:700; box-shadow:inset 0 3px 0 var(--accent); }
+  #toast { position:fixed; left:50%; bottom:calc(76px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:10px; font-size:.9rem; width:max-content; max-width:90vw; text-align:center; }
+  .report { background:#fff; color:#111; border-radius:10px; padding:14px; margin-bottom:12px; border:1px solid var(--line); }
+  .report h2 { margin:0; font-size:1.15rem; overflow-wrap:anywhere; }
+  .report p { margin:2px 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { border:1px solid #999; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#e8ece9; }
+  td:nth-child(1) { white-space:nowrap; }
+  td:nth-child(2), th:nth-child(2) { text-align:center; }
+  td:nth-child(3) { overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<main>
+
+  <section id="view-add">
+    <h1 id="formTitle">Nowy wpis</h1>
+    <form id="entryForm" class="card" novalidate>
+      <div class="field">
+        <label for="date">Data</label>
+        <input type="date" id="date">
+      </div>
+      <div class="field">
+        <label for="hours">Ilość godzin</label>
+        <div class="row hours">
+          <button type="button" id="minus" aria-label="Pół godziny mniej">−</button>
+          <input id="hours" inputmode="decimal" autocomplete="off" placeholder="np. 8">
+          <button type="button" id="plus" aria-label="Pół godziny więcej">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="site">Obiekt</label>
+        <select id="site"></select>
+      </div>
+      <div class="field" id="newSiteBox" hidden>
+        <label for="newSite">Nazwa nowego obiektu</label>
+        <input id="newSite" autocomplete="off" maxlength="80">
+      </div>
+      <button type="submit" class="primary" id="saveBtn">Zapisz</button>
+      <button type="button" id="cancelEdit" style="width:100%;margin-top:8px" hidden>Anuluj edycję</button>
+    </form>
+  </section>
+
+  <section id="view-list" hidden>
+    <h1>Wpisy</h1>
+    <div class="row field">
+      <select class="month" aria-label="Miesiąc"></select>
+      <select class="year" aria-label="Rok"></select>
+    </div>
+    <div id="entries"></div>
+  </section>
+
+  <section id="view-sites" hidden>
+    <h1>Obiekty</h1>
+    <form id="siteForm" class="card">
+      <label for="siteName">Dodaj obiekt</label>
+      <div class="row">
+        <input id="siteName" autocomplete="off" maxlength="80">
+        <button type="submit" style="flex:0 0 auto">Dodaj</button>
+      </div>
+    </form>
+    <div id="siteList"></div>
+  </section>
+
+  <section id="view-report" hidden>
+    <h1>Raport</h1>
+    <div class="field">
+      <label for="person">Imię i nazwisko</label>
+      <input id="person" autocomplete="name" maxlength="80">
+    </div>
+    <div class="row field">
+      <select class="month" aria-label="Miesiąc"></select>
+      <select class="year" aria-label="Rok"></select>
+    </div>
+    <div id="report"></div>
+    <div class="row" id="exportRow">
+      <button type="button" class="primary" id="pdfBtn">PDF</button>
+      <button type="button" class="primary" id="pngBtn">Obrazek</button>
+    </div>
+  </section>
+
+</main>
+
+<nav>
+  <button type="button" data-view="add">Wpisz</button>
+  <button type="button" data-view="list">Wpisy</button>
+  <button type="button" data-view="sites">Obiekty</button>
+  <button type="button" data-view="report">Raport</button>
+</nav>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const MONTHS = ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+// Prefiks "godziny_" – inne aplikacje na tej samej domenie github.io mają wspólny localStorage.
+const KEY = 'godziny_data';
+const NEW = '__new__';
+const $ = id => document.getElementById(id);
+
+let data = load();
+let editingId = null;
+let dateTouched = false;
+let view = { month: new Date().getMonth(), year: new Date().getFullYear() };
+
+function load() {
+  const empty = { person: '', sites: [], entries: [], lastSite: '' };
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return empty;
+  try {
+    return { ...empty, ...JSON.parse(raw) };
+  } catch {
+    // Nie nadpisujemy uszkodzonych danych bez kopii.
+    localStorage.setItem(KEY + '_uszkodzone', raw);
+    return empty;
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    toast('Nie udało się zapisać – brak miejsca lub tryb prywatny.');
+    return false;
+  }
+}
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmtDate = iso => iso.split('-').reverse().join('.');
+const fmtHours = h => String(h).replace('.', ',');
+const parseHours = text => {
+  const t = text.trim().replace(',', '.');
+  return /^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(t) ? Number(t) : NaN;
+};
+const siteName = id => data.sites.find(s => s.id === id)?.name ?? '?';
+const activeSites = () => data.sites.filter(s => !s.deleted).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+const sameName = (a, b) => a.toLocaleLowerCase('pl') === b.toLocaleLowerCase('pl');
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').hidden = true, 2500);
+}
+
+// Dodaje obiekt albo przywraca usunięty o tej samej nazwie. Zwraca obiekt.
+function addSite(name) {
+  let site = data.sites.find(s => sameName(s.name, name));
+  if (site) { site.deleted = false; return site; }
+  site = { id: uid(), name };
+  data.sites.push(site);
+  return site;
+}
+
+/* ---------- formularz ---------- */
+function fillSiteSelect(selected) {
+  const select = $('site');
+  const list = activeSites();
+  const current = data.sites.find(s => s.id === selected);
+  if (current?.deleted) list.push(current);
+  select.replaceChildren(
+    el('option', { value: '' }, '— wybierz obiekt —'),
+    ...list.map(s => el('option', { value: s.id }, s.name)),
+    el('option', { value: NEW }, '➕ Dodaj nowy obiekt…')
+  );
+  select.value = list.some(s => s.id === selected) || selected === NEW ? selected : (list.length ? '' : NEW);
+  $('newSiteBox').hidden = select.value !== NEW;
+}
+
+function resetForm() {
+  editingId = null;
+  dateTouched = false;
+  $('date').value = today();
+  $('hours').value = '';
+  $('newSite').value = '';
+  fillSiteSelect(activeSites().some(s => s.id === data.lastSite) ? data.lastSite : '');
+  $('formTitle').textContent = 'Nowy wpis';
+  $('saveBtn').textContent = 'Zapisz';
+  $('cancelEdit').hidden = true;
+}
+
+function editEntry(entry) {
+  show('add');
+  editingId = entry.id;
+  $('date').value = entry.date;
+  $('hours').value = fmtHours(entry.hours);
+  $('newSite').value = '';
+  fillSiteSelect(entry.siteId);
+  $('formTitle').textContent = 'Edycja wpisu';
+  $('saveBtn').textContent = 'Zapisz zmiany';
+  $('cancelEdit').hidden = false;
+  scrollTo(0, 0);
+}
+
+$('entryForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const date = $('date').value;
+  const hours = parseHours($('hours').value);
+  const newName = $('newSite').value.trim();
+  let siteId = $('site').value;
+  if (!date) return toast('Wybierz datę.');
+  if (!(hours > 0 && hours <= 24)) return toast('Wpisz ilość godzin (od 0,5 do 24).');
+  if (!siteId || (siteId === NEW && !newName)) return toast(siteId ? 'Wpisz nazwę obiektu.' : 'Wybierz obiekt.');
+  if (siteId === NEW) siteId = addSite(newName).id;
+
+  const wasEditing = editingId !== null;
+  const entry = data.entries.find(e => e.id === editingId);
+  if (entry) Object.assign(entry, { date, hours, siteId });
+  else data.entries.push({ id: uid(), date, hours, siteId });
+  data.lastSite = siteId;
+  if (!save()) return;
+
+  [view.year, view.month] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1];
+  resetForm();
+  if (wasEditing) show('list');
+  toast(`Zapisano: ${fmtDate(date)}, ${fmtHours(hours)} h`);
+});
+
+function step(delta) {
+  const value = parseHours($('hours').value) || 0;
+  $('hours').value = fmtHours(Math.min(24, Math.max(0.5, value + delta)));
+}
+$('minus').addEventListener('click', () => step(-0.5));
+$('plus').addEventListener('click', () => step(0.5));
+$('site').addEventListener('change', () => {
+  $('newSiteBox').hidden = $('site').value !== NEW;
+  if (!$('newSiteBox').hidden) $('newSite').focus();
+});
+$('date').addEventListener('input', () => dateTouched = true);
+$('cancelEdit').addEventListener('click', () => { resetForm(); show('list'); });
+// Aplikacja zostawiona w tle do następnego dnia – odśwież domyślną datę.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !editingId && !dateTouched) $('date').value = today();
+});
+
+/* ---------- lista wpisów ---------- */
+function monthEntries() {
+  const prefix = `${view.year}-${pad(view.month + 1)}-`;
+  return data.entries.filter(e => e.date.startsWith(prefix)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function renderList() {
+  const rows = monthEntries().reverse().map(entry => el('div', { className: 'card item' },
+    el('div', { className: 'info' }, siteName(entry.siteId), el('small', {}, fmtDate(entry.date))),
+    el('div', { className: 'h' }, `${fmtHours(entry.hours)} h`),
+    el('div', { className: 'actions' },
+      el('button', { type: 'button', className: 'small', onclick: () => editEntry(entry) }, 'Edytuj'),
+      el('button', { type: 'button', className: 'small danger', onclick: () => {
+        if (!confirm(`Usunąć wpis z ${fmtDate(entry.date)}?`)) return;
+        data.entries = data.entries.filter(e => e.id !== entry.id);
+        save();
+        if (editingId === entry.id) resetForm();
+        renderList();
+      } }, 'Usuń'))
+  ));
+  $('entries').replaceChildren(...(rows.length ? rows : [el('div', { className: 'empty' }, 'Brak wpisów w tym miesiącu.')]));
+}
+
+/* ---------- obiekty ---------- */
+function renderSites() {
+  const rows = activeSites().map(site => el('div', { className: 'card item' },
+    el('div', { className: 'info' }, site.name),
+    el('button', { type: 'button', className: 'small', onclick: () => renameSite(site) }, 'Zmień'),
+    el('button', { type: 'button', className: 'small danger', onclick: () => deleteSite(site) }, 'Usuń')
+  ));
+  $('siteList').replaceChildren(...(rows.length ? rows : [el('div', { className: 'empty' }, 'Nie masz jeszcze żadnych obiektów.')]));
+}
+
+function renameSite(site) {
+  const name = prompt('Nowa nazwa obiektu (zmieni się też w zapisanych wpisach):', site.name)?.trim();
+  if (!name || name === site.name) return;
+  const other = data.sites.find(s => s.id !== site.id && sameName(s.name, name));
+  if (other && !other.deleted) {
+    if (!confirm(`Obiekt „${other.name}” już istnieje. Połączyć oba w jeden?`)) return;
+  }
+  if (other) {
+    data.entries.forEach(e => { if (e.siteId === other.id) e.siteId = site.id; });
+    data.sites = data.sites.filter(s => s.id !== other.id);
+    if (data.lastSite === other.id) data.lastSite = site.id;
+  }
+  site.name = name.slice(0, 80);
+  save();
+  resetForm();
+  renderSites();
+}
+
+function deleteSite(site) {
+  if (!confirm(`Usunąć obiekt „${site.name}” z listy? Zapisane wpisy zostaną bez zmian.`)) return;
+  if (data.entries.some(e => e.siteId === site.id)) site.deleted = true;
+  else data.sites = data.sites.filter(s => s.id !== site.id);
+  save();
+  resetForm();
+  renderSites();
+}
+
+$('siteForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = $('siteName').value.trim();
+  if (!name) return;
+  if (activeSites().some(s => sameName(s.name, name))) return toast('Taki obiekt już jest.');
+  addSite(name);
+  save();
+  $('siteName').value = '';
+  resetForm();
+  renderSites();
+});
+
+/* ---------- raport ---------- */
+function renderReport() {
+  const list = monthEntries();
+  const period = `${MONTHS[view.month]} ${view.year}`;
+  const body = list.map(e => el('tr', {},
+    el('td', {}, fmtDate(e.date)), el('td', {}, fmtHours(e.hours)), el('td', {}, siteName(e.siteId))));
+  $('report').replaceChildren(list.length
+    ? el('div', { className: 'report' },
+        el('h2', {}, data.person || '(wpisz imię i nazwisko)'),
+        el('p', {}, period),
+        el('table', {},
+          el('thead', {}, el('tr', {}, el('th', {}, 'Data'), el('th', {}, 'Ilość godzin'), el('th', {}, 'Obiekt'))),
+          el('tbody', {}, ...body)))
+    : el('div', { className: 'empty' }, `Brak wpisów: ${period}.`));
+  $('exportRow').hidden = !list.length;
+}
+
+$('person').addEventListener('input', () => {
+  data.person = $('person').value.trim();
+  save();
+  renderReport();
+});
+
+/* ---------- eksport (rysowany na canvas, działa offline) ---------- */
+const W = 1240, H = 1754, M = 80;           // A4 w 150 dpi
+const COLS = [220, 220, W - 2 * M - 440];
+const LINE = 36, PADDING = 12;
+const font = (size, weight = '') => `${weight} ${size}px system-ui, -apple-system, Roboto, Arial, sans-serif`;
+
+function wrap(ctx, text, width) {
+  const lines = [''];
+  for (const word of text.split(/\s+/)) {
+    const joined = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+    if (ctx.measureText(joined).width <= width) { lines[lines.length - 1] = joined; continue; }
+    if (lines.at(-1)) lines.push('');
+    for (const char of word) {
+      if (ctx.measureText(lines.at(-1) + char).width > width) lines.push('');
+      lines[lines.length - 1] += char;
+    }
+  }
+  return lines;
+}
+
+// singlePage: jeden wysoki obrazek; w przeciwnym razie strony A4.
+function drawPages(singlePage) {
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = font(26);
+  const rows = monthEntries().map(e => {
+    const lines = wrap(measure, siteName(e.siteId), COLS[2] - 2 * PADDING);
+    return { cells: [[fmtDate(e.date)], [fmtHours(e.hours)], lines], height: lines.length * LINE + 2 * PADDING };
+  });
+  measure.font = font(40, 'bold');
+  const nameLines = wrap(measure, data.person, W - 2 * M);
+  const top = M + nameLines.length * 50 + 70;
+  const headHeight = LINE + 2 * PADDING;
+  const pageHeight = singlePage ? Math.max(600, top + headHeight + rows.reduce((s, r) => s + r.height, 0) + M) : H;
+  const pages = [];
+  let ctx, y;
+
+  function drawRow(cells, height, head) {
+    let x = M;
+    cells.forEach((lines, i) => {
+      if (head) { ctx.fillStyle = '#e8ece9'; ctx.fillRect(x, y, COLS[i], height); }
+      ctx.strokeStyle = '#555';
+      ctx.strokeRect(x, y, COLS[i], height);
+      ctx.fillStyle = '#111';
+      ctx.font = font(26, head ? 'bold' : '');
+      ctx.textAlign = i === 1 ? 'center' : 'left';
+      lines.forEach((line, n) => ctx.fillText(line, i === 1 ? x + COLS[i] / 2 : x + PADDING, y + PADDING + n * LINE + 4));
+      x += COLS[i];
+    });
+    ctx.textAlign = 'left';
+    y += height;
+  }
+
+  function newPage() {
+    const canvas = el('canvas', { width: W, height: pageHeight });
+    pages.push(canvas);
+    ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, pageHeight);
+    ctx.fillStyle = '#111';
+    ctx.textBaseline = 'top';
+    ctx.lineWidth = 1.5;
+    ctx.font = font(40, 'bold');
+    nameLines.forEach((line, n) => ctx.fillText(line, M, M + n * 50));
+    ctx.font = font(30);
+    ctx.fillText(`${MONTHS[view.month]} ${view.year}`, M, M + nameLines.length * 50 + 6);
+    y = top;
+    drawRow([['Data'], ['Ilość godzin'], ['Obiekt']], headHeight, true);
+  }
+
+  newPage();
+  for (const row of rows) {
+    if (y + row.height > pageHeight - M) newPage();
+    drawRow(row.cells, row.height, false);
+  }
+  return pages;
+}
+
+// Synchronicznie, żeby udostępnianie było jeszcze "w ramach" kliknięcia (iOS).
+const bytesOf = (canvas, type) => Uint8Array.from(atob(canvas.toDataURL(type, 0.92).split(',')[1]), c => c.charCodeAt(0));
+
+// Minimalny PDF: każda strona to jeden obraz JPEG.
+function buildPdf(pages) {
+  const enc = new TextEncoder();
+  const parts = [], offsets = [];
+  let length = 0;
+  const push = chunk => { const b = typeof chunk === 'string' ? enc.encode(chunk) : chunk; parts.push(b); length += b.length; };
+  const obj = (n, ...chunks) => { offsets[n] = length; push(`${n} 0 obj\n`); chunks.forEach(push); push('\nendobj\n'); };
+
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
+  pages.forEach((canvas, i) => {
+    const n = 3 + i * 3;
+    const jpeg = bytesOf(canvas, 'image/jpeg');
+    const content = 'q 595 0 0 842 0 0 cm /Im0 Do Q';
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    obj(n + 1, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream');
+  });
+  const count = 3 + pages.length * 3;
+  const xref = length;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for (let n = 1; n < count; n++) push(`${String(offsets[n]).padStart(10, '0')} 00000 n \n`);
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+async function deliver(blob, extension) {
+  const person = data.person.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_');
+  const file = new File([blob], `godziny_${person}_${view.year}-${pad(view.month + 1)}.${extension}`, { type: blob.type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (error) { if (error.name === 'AbortError') return; }
+  }
+  const link = el('a', { href: URL.createObjectURL(file), download: file.name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+function needPerson() {
+  if (data.person) return false;
+  toast('Wpisz imię i nazwisko.');
+  $('person').focus();
+  return true;
+}
+$('pdfBtn').addEventListener('click', () => { if (!needPerson()) deliver(buildPdf(drawPages(false)), 'pdf'); });
+$('pngBtn').addEventListener('click', () => {
+  if (!needPerson()) deliver(new Blob([bytesOf(drawPages(true)[0], 'image/png')], { type: 'image/png' }), 'png');
+});
+
+/* ---------- nawigacja ---------- */
+function fillPeriodSelects() {
+  const years = new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1, view.year]);
+  data.entries.forEach(e => years.add(Number(e.date.slice(0, 4))));
+  document.querySelectorAll('select.month').forEach(s => {
+    s.replaceChildren(...MONTHS.map((name, i) => el('option', { value: i }, name)));
+    s.value = view.month;
+  });
+  document.querySelectorAll('select.year').forEach(s => {
+    s.replaceChildren(...[...years].sort().map(y => el('option', { value: y }, String(y))));
+    s.value = view.year;
+  });
+}
+
+function show(name) {
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== `view-${name}`);
+  document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', false));
+  document.querySelector(`nav [data-view="${name}"]`).setAttribute('aria-current', 'page');
+  fillPeriodSelects();
+  if (name === 'list') renderList();
+  if (name === 'sites') renderSites();
+  if (name === 'report') renderReport();
+}
+
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+document.querySelectorAll('select.month, select.year').forEach(s => s.addEventListener('change', () => {
+  view[s.classList.contains('month') ? 'month' : 'year'] = Number(s.value);
+  renderList();
+  renderReport();
+}));
+
+$('person').value = data.person;
+resetForm();
+show('add');
+navigator.storage?.persist?.();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
