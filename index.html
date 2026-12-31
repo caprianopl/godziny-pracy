@@ -67,6 +67,10 @@
 
   <section id="view-add">
     <h1 id="formTitle">Nowy wpis</h1>
+    <div id="backupReminder" class="card" hidden>
+      <p style="margin:0 0 10px">Dawno nie było kopii zapasowej, a masz nowe wpisy.</p>
+      <button type="button" id="reminderBtn" class="small">Zapisz kopię</button>
+    </div>
     <form id="entryForm" class="card" novalidate>
       <div class="field">
         <label for="date">Data</label>
@@ -138,6 +142,15 @@
     <div class="row" id="exportRow">
       <button type="button" class="primary" id="pdfBtn">PDF</button>
       <button type="button" class="primary" id="pngBtn">Obrazek</button>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>Kopia zapasowa</h2>
+      <div class="row">
+        <button type="button" id="backupBtn">Zapisz kopię</button>
+        <button type="button" id="restoreBtn">Wczytaj kopię</button>
+      </div>
+      <div class="caption">Wyślij kopię poza telefon, np. na Dysk Google lub e-mail.</div>
+      <input type="file" id="restoreFile" accept=".txt,.json,text/plain,application/json" hidden>
     </div>
   </section>
 
@@ -298,7 +311,7 @@ $('entryForm').addEventListener('submit', event => {
   if (entry) Object.assign(entry, { date, hours, siteId });
   else data.entries.push({ id: uid(), date, hours, siteId });
   data.lastSite = siteId;
-  if (!wasEditing) data.mode = mode;
+  if (!wasEditing) { data.mode = mode; data.pendingSince ||= Date.now(); }
   if (!save()) return;
 
   [view.year, view.month] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1];
@@ -535,18 +548,23 @@ function buildPdf(pages) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-async function deliver(blob, extension) {
+function deliver(blob, extension) {
   const person = data.person.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_');
-  const file = new File([blob], `godziny_${person}_${view.year}-${pad(view.month + 1)}.${extension}`, { type: blob.type });
+  return sendFile(new File([blob], `godziny_${person}_${view.year}-${pad(view.month + 1)}.${extension}`, { type: blob.type }));
+}
+
+// Udostępnia (telefon) albo pobiera plik. Zwraca false, gdy użytkownik zrezygnował.
+async function sendFile(file) {
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; }
-    catch (error) { if (error.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (error) { if (error.name === 'AbortError') return false; }
   }
   const link = el('a', { href: URL.createObjectURL(file), download: file.name });
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  return true;
 }
 
 function needPerson() {
@@ -558,6 +576,91 @@ function needPerson() {
 $('pdfBtn').addEventListener('click', () => { if (!needPerson()) deliver(buildPdf(drawPages(false)), 'pdf'); });
 $('pngBtn').addEventListener('click', () => {
   if (!needPerson()) deliver(new Blob([bytesOf(drawPages(true)[0], 'image/png')], { type: 'image/png' }), 'png');
+});
+
+/* ---------- kopia zapasowa ---------- */
+const REMIND_AFTER = 14 * 24 * 60 * 60 * 1000;
+
+function checkReminder() {
+  // Dane sprzed dodania kopii zapasowej: 14 dni liczymy od teraz.
+  if (data.entries.length && !data.lastBackup && !data.pendingSince) { data.pendingSince = Date.now(); save(); }
+  $('backupReminder').hidden = !(data.pendingSince && Date.now() - (data.lastBackup || data.pendingSince) >= REMIND_AFTER);
+}
+
+async function backup() {
+  const { person, sites, entries } = data;
+  // .txt, bo Android nie pozwala udostępniać plików .json.
+  const file = new File([JSON.stringify({ app: 'godziny', version: 1, person, sites, entries })],
+    `godziny_kopia_${today()}.txt`, { type: 'text/plain' });
+  if (!await sendFile(file)) return;
+  data.lastBackup = Date.now();
+  delete data.pendingSince;
+  save();
+  checkReminder();
+}
+
+function parseBackup(text) {
+  const copy = JSON.parse(text);
+  const valid = copy?.app === 'godziny' && Array.isArray(copy.sites) && Array.isArray(copy.entries)
+    && copy.sites.every(s => typeof s?.id === 'string' && typeof s.name === 'string' && s.name)
+    && copy.entries.every(e => typeof e?.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)
+      && (e.hours === null || (typeof e.hours === 'number' && e.hours > 0 && e.hours <= 24))
+      && copy.sites.some(s => s.id === e.siteId));
+  if (!valid) throw new Error('to nie jest kopia z aplikacji Godziny');
+  return copy;
+}
+
+// Dokłada dane z kopii; to, co już jest w telefonie, zostaje bez zmian. Zwraca liczbę dodanych wpisów.
+function merge(copy) {
+  const siteIds = new Map();
+  for (const site of copy.sites) {
+    let local = data.sites.find(s => s.id === site.id) ?? data.sites.find(s => sameName(s.name, site.name));
+    if (!local) {
+      local = { id: site.id, name: site.name.slice(0, 80), deleted: !!site.deleted };
+      data.sites.push(local);
+    }
+    siteIds.set(site.id, local.id);
+  }
+  const ids = new Set(data.entries.map(e => e.id));
+  const incomingIds = new Set(copy.entries.map(e => e.id));
+  const signature = (e, siteId) => `${e.date}|${e.hours}|${siteId}`;
+  // Wpisy przepisane ręcznie mają inne id – rozpoznajemy je po dacie, godzinach i obiekcie.
+  const retyped = new Map();
+  data.entries.filter(e => !incomingIds.has(e.id)).forEach(e => {
+    const key = signature(e, e.siteId);
+    retyped.set(key, (retyped.get(key) ?? 0) + 1);
+  });
+  let added = 0;
+  for (const { id, date, hours, siteId } of copy.entries) {
+    if (ids.has(id)) continue;
+    const local = siteIds.get(siteId);
+    const key = signature({ date, hours }, local);
+    if (retyped.get(key)) { retyped.set(key, retyped.get(key) - 1); continue; }
+    data.entries.push({ id, date, hours, siteId: local });
+    ids.add(id);
+    added++;
+  }
+  if (!data.person && typeof copy.person === 'string') data.person = copy.person.slice(0, 80);
+  return added;
+}
+
+$('backupBtn').addEventListener('click', backup);
+$('reminderBtn').addEventListener('click', backup);
+$('restoreBtn').addEventListener('click', () => $('restoreFile').click());
+$('restoreFile').addEventListener('change', async () => {
+  const [file] = $('restoreFile').files;
+  $('restoreFile').value = '';
+  if (!file) return;
+  let copy;
+  try { copy = parseBackup(await file.text()); }
+  catch { return toast('Nie udało się wczytać – to nie jest kopia z aplikacji Godziny.'); }
+  const before = JSON.stringify(data);
+  const added = merge(copy);
+  if (!save()) { data = JSON.parse(before); return; }
+  $('person').value = data.person;
+  resetForm();
+  show('report');
+  toast(`Wczytano. Dodanych wpisów: ${added}.`);
 });
 
 /* ---------- instalacja (PWA) ---------- */
@@ -610,6 +713,7 @@ function show(name) {
   document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', false));
   document.querySelector(`nav [data-view="${name}"]`).setAttribute('aria-current', 'page');
   fillPeriodSelects();
+  if (name === 'add') checkReminder();
   if (name === 'list') renderList();
   if (name === 'sites') renderSites();
   if (name === 'report') renderReport();

@@ -21,6 +21,17 @@ Prosta aplikacja PWA do zapisywania godzin pracy na obiektach i drukowania miesi
 Na ekranie **Raport** naciśnij **PDF** (strona A4). Na telefonie z okna udostępniania wybierz
 „Drukuj” albo wyślij plik na komputer. Przycisk **Obrazek** tworzy plik PNG, np. do komunikatora.
 
+## Kopia zapasowa
+
+Na ekranie **Raport**, w sekcji **Kopia zapasowa**:
+
+- **Zapisz kopię** – jeden plik `.txt` z wpisami, obiektami i nazwiskiem. Wyślij go poza telefon
+  (Dysk Google, e-mail, WhatsApp).
+- **Wczytaj kopię** – dodaje dane z pliku do tego, co jest w aplikacji, bez kasowania i dublowania.
+  Przy tym samym wpisie zostaje wersja z telefonu. Wpisy usunięte po zrobieniu kopii wrócą.
+
+Gdy są nowe wpisy, a od ostatniej kopii minęło 14 dni, aplikacja o tym przypomni.
+
 ## Instalacja na telefonie
 
 Na ekranie **Wpisz** naciśnij **📲 Zainstaluj aplikację** (przycisk widać, gdy aplikacja nie jest
@@ -35,7 +46,7 @@ Po pierwszym otwarciu aplikacja działa także bez internetu.
 
 Wpisy, obiekty i nazwisko są zapisane wyłącznie w przeglądarce na danym urządzeniu – każdy widzi
 tylko swoje. Nie ma konta ani serwera. **Wyczyszczenie danych przeglądarki, odinstalowanie
-lub zmiana telefonu może je usunąć**, więc na koniec miesiąca warto zapisać PDF.
+lub zmiana telefonu może je usunąć**, więc rób kopię zapasową.
 
 ## Pliki
 
