@@ -46,6 +46,10 @@
   nav button { flex:1; border:0; border-radius:0; min-height:60px; color:var(--muted); font-size:.9rem; }
   nav button[aria-current=page] { color:var(--accent); font-weight:700; box-shadow:inset 0 3px 0 var(--accent); }
   #toast { position:fixed; left:50%; bottom:calc(76px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:10px; font-size:.9rem; width:max-content; max-width:90vw; text-align:center; }
+  summary { cursor:pointer; font-weight:700; min-height:32px; line-height:32px; text-transform:capitalize; }
+  summary small { float:right; font-weight:400; color:var(--muted); text-transform:none; }
+  details[open] summary { margin-bottom:10px; }
+  details .delete { width:100%; margin-top:8px; }
   .report { background:#fff; color:#111; border-radius:10px; padding:14px; margin-bottom:12px; border:1px solid var(--line); }
   .report h2 { margin:0; font-size:1.15rem; overflow-wrap:anywhere; }
   .report p { margin:2px 0 10px; }
@@ -129,20 +133,12 @@
   </section>
 
   <section id="view-report" hidden>
-    <h1>Raport</h1>
+    <h1>Raporty</h1>
     <div class="field">
       <label for="person">Imię i nazwisko</label>
       <input id="person" autocomplete="name" maxlength="80">
     </div>
-    <div class="row field">
-      <select class="month" aria-label="Miesiąc"></select>
-      <select class="year" aria-label="Rok"></select>
-    </div>
     <div id="report"></div>
-    <div class="row" id="exportRow">
-      <button type="button" class="primary" id="pdfBtn">PDF</button>
-      <button type="button" class="primary" id="pngBtn">Obrazek</button>
-    </div>
     <div class="card" style="margin-top:20px">
       <h2>Kopia zapasowa</h2>
       <div class="row">
@@ -416,21 +412,60 @@ $('siteForm').addEventListener('submit', event => {
 });
 
 /* ---------- raport ---------- */
-function renderReport() {
+const entriesWord = n => n === 1 ? 'wpis' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'wpisy' : 'wpisów');
+const reportMonths = () => [...new Set(data.entries.map(e => e.date.slice(0, 7)))].sort().reverse();
+const selectMonth = key => [view.year, view.month] = [Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1];
+let openReport = null;                      // 'RRRR-MM', '' = wszystkie zwinięte
+
+// Jeden raport = jeden miesiąc kalendarzowy. Zawartość wynika z wybranego view.
+function reportPanel(key) {
+  selectMonth(key);
   const list = monthEntries();
   const period = `${MONTHS[view.month]} ${view.year}`;
-  const body = list.map(e => el('tr', {},
-    el('td', {}, fmtDate(e.date)), el('td', {}, fmtHours(e.hours)), el('td', {}, siteName(e.siteId))));
-  $('report').replaceChildren(list.length
-    ? el('div', { className: 'report' },
-        el('h2', {}, data.person || '(wpisz imię i nazwisko)'),
-        el('p', {}, period),
-        el('table', {},
-          el('thead', {}, el('tr', {}, el('th', {}, 'Data'), el('th', {}, 'Ilość godzin'), el('th', {}, 'Obiekt'))),
-          el('tbody', {}, ...body,
-            ...(hasHours(list) ? [el('tr', { className: 'total' }, el('td', {}, 'Razem'), el('td', {}, fmtHours(totalHours(list))), el('td', {}))] : []))))
-    : el('div', { className: 'empty' }, `Brak wpisów: ${period}.`));
-  $('exportRow').hidden = !list.length;
+  const exportAs = action => () => { selectMonth(key); if (!needPerson()) action(); };
+  const details = el('details', { className: 'card', open: key === openReport },
+    el('summary', {}, period, el('small', {}, `${list.length} ${entriesWord(list.length)}`)),
+    el('div', { className: 'report' },
+      el('h2', {}, data.person || '(wpisz imię i nazwisko)'),
+      el('p', {}, period),
+      el('table', {},
+        el('thead', {}, el('tr', {}, el('th', {}, 'Data'), el('th', {}, 'Ilość godzin'), el('th', {}, 'Obiekt'))),
+        el('tbody', {},
+          ...list.map(e => el('tr', {}, el('td', {}, fmtDate(e.date)), el('td', {}, fmtHours(e.hours)), el('td', {}, siteName(e.siteId)))),
+          ...(hasHours(list) ? [el('tr', { className: 'total' }, el('td', {}, 'Razem'), el('td', {}, fmtHours(totalHours(list))), el('td', {}))] : [])))),
+    el('div', { className: 'row' },
+      el('button', { type: 'button', className: 'primary pdf', onclick: exportAs(() => deliver(buildPdf(drawPages(false)), 'pdf')) }, 'PDF'),
+      el('button', { type: 'button', className: 'primary png', onclick: exportAs(() =>
+        deliver(new Blob([bytesOf(drawPages(true)[0], 'image/png')], { type: 'image/png' }), 'png')) }, 'Obrazek')),
+    el('button', { type: 'button', className: 'danger delete', onclick: () => deleteReport(key, period, list) }, 'Usuń cały raport'));
+  details.addEventListener('toggle', () => {
+    if (!details.isConnected) return;       // spóźnione zdarzenie z elementu sprzed przerysowania
+    if (details.open) {
+      openReport = key;
+      document.querySelectorAll('#report details').forEach(d => { if (d !== details) d.open = false; });
+    } else if (openReport === key) openReport = '';
+  });
+  return details;
+}
+
+function deleteReport(key, period, list) {
+  if (!confirm(`Usunąć cały raport: ${period} (${list.length} ${entriesWord(list.length)})? Tego nie da się cofnąć.`)) return;
+  data.entries = data.entries.filter(e => !e.date.startsWith(key));
+  if (!data.entries.length) delete data.pendingSince;
+  save();
+  if (list.some(e => e.id === editingId)) resetForm();
+  openReport = null;
+  renderReport();
+  toast(`Usunięto raport: ${period}.`);
+}
+
+function renderReport() {
+  const months = reportMonths();
+  if (openReport === null || (openReport && !months.includes(openReport))) openReport = months[0] ?? null;
+  const selected = { ...view };
+  const panels = months.map(reportPanel);
+  view = selected;
+  $('report').replaceChildren(...(panels.length ? panels : [el('div', { className: 'empty' }, 'Nie masz jeszcze żadnych wpisów.')]));
 }
 
 $('person').addEventListener('input', () => {
@@ -573,11 +608,6 @@ function needPerson() {
   $('person').focus();
   return true;
 }
-$('pdfBtn').addEventListener('click', () => { if (!needPerson()) deliver(buildPdf(drawPages(false)), 'pdf'); });
-$('pngBtn').addEventListener('click', () => {
-  if (!needPerson()) deliver(new Blob([bytesOf(drawPages(true)[0], 'image/png')], { type: 'image/png' }), 'png');
-});
-
 /* ---------- kopia zapasowa ---------- */
 const REMIND_AFTER = 14 * 24 * 60 * 60 * 1000;
 
@@ -716,14 +746,13 @@ function show(name) {
   if (name === 'add') checkReminder();
   if (name === 'list') renderList();
   if (name === 'sites') renderSites();
-  if (name === 'report') renderReport();
+  if (name === 'report') { openReport = null; renderReport(); }   // otwiera najnowszy
 }
 
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
 document.querySelectorAll('select.month, select.year').forEach(s => s.addEventListener('change', () => {
   view[s.classList.contains('month') ? 'month' : 'year'] = Number(s.value);
   renderList();
-  renderReport();
 }));
 
 $('person').value = data.person;

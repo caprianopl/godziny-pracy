@@ -13,12 +13,13 @@ Prosta aplikacja PWA do zapisywania godzin pracy na obiektach i drukowania miesi
 2. **Wpisy** – lista z wybranego miesiąca, z edycją i usuwaniem.
 3. **Obiekty** – dodawanie, zmiana nazwy i usuwanie. Zmiana nazwy poprawia też zapisane wpisy,
    a usunięcie obiektu nie kasuje historii.
-4. **Raport** – wpisz imię i nazwisko, wybierz miesiąc i rok. Tabela pokazuje datę, ilość godzin,
-   obiekt i sumę godzin.
+4. **Raport** – wpisz imię i nazwisko. Każdy miesiąc kalendarzowy to osobny raport; przy kilku
+   rozwijasz wybrany. Tabela pokazuje datę, ilość godzin, obiekt i sumę godzin.
+   **Usuń cały raport** kasuje wszystkie wpisy z danego miesiąca (obiekty zostają).
 
 ## Wydruk
 
-Na ekranie **Raport** naciśnij **PDF** (strona A4). Na telefonie z okna udostępniania wybierz
+Na ekranie **Raport** rozwiń miesiąc i naciśnij **PDF** (strona A4). Na telefonie z okna udostępniania wybierz
 „Drukuj” albo wyślij plik na komputer. Przycisk **Obrazek** tworzy plik PNG, np. do komunikatora.
 
 ## Kopia zapasowa
