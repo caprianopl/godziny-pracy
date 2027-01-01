@@ -12,6 +12,8 @@ Ta sama instrukcja jest w aplikacji: ekran **Wpisz** → **❓ Instrukcja**.
    Nowy obiekt dodasz z listy rozwijanej („Dodaj nowy obiekt”). Jednego dnia może być kilka wpisów.
    Przełącznik **Sam dzień** (np. przy umowie o dzieło) zapisuje datę i obiekt bez godzin –
    w tabeli pojawia się **X**. Wiersz „Razem” sumuje tylko godziny.
+   Kierowca wpisuje też **kilometry** za cały dzień (tam i z powrotem), raz dziennie. W tabeli
+   pojawia się wtedy kolumna **Km** z sumą.
 2. **Wpisy** – lista z wybranego miesiąca, z edycją i usuwaniem.
 3. **Obiekty** – dodawanie, zmiana nazwy i usuwanie. Zmiana nazwy poprawia też zapisane wpisy,
    a usunięcie obiektu nie kasuje historii.
@@ -21,7 +23,8 @@ Ta sama instrukcja jest w aplikacji: ekran **Wpisz** → **❓ Instrukcja**.
 
 ## Wydruk
 
-Na ekranie **Raport** rozwiń miesiąc i naciśnij **PDF** (strona A4). Na telefonie z okna udostępniania wybierz
+Na ekranie **Raport** rozwiń miesiąc i naciśnij **PDF** – zawsze jedna kartka A4 (przy dużej liczbie wpisów
+tabela sama się zmniejsza). Na telefonie z okna udostępniania wybierz
 „Drukuj” albo wyślij plik na komputer. Przycisk **Obrazek** tworzy plik PNG, np. do komunikatora.
 
 ## Kopia zapasowa
